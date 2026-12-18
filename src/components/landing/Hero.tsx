@@ -25,7 +25,7 @@ export function Hero() {
         </div>
 
         <div className="relative mx-auto w-full max-w-[680px]">
-          <div className="ml-auto w-[88%] rounded-xl border border-[var(--border-cool)] bg-white p-2 shadow-[0_24px_60px_rgba(15,46,38,0.12)]">
+          <div className="ml-auto w-[92%] rounded-xl border border-[var(--border-cool)] bg-white p-2 shadow-[0_24px_60px_rgba(15,46,38,0.12)]">
             <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-cool)]">
               <div className="flex h-10 items-center justify-between border-b border-[var(--border)] bg-white px-4">
                 <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[var(--danger-border)]" /><span className="h-2.5 w-2.5 rounded-full bg-[var(--goal-border)]" /><span className="h-2.5 w-2.5 rounded-full bg-[var(--success-border)]" /></div>
@@ -55,8 +55,9 @@ export function Hero() {
             </div>
           </div>
 
-          <div className="absolute -bottom-12 left-1/2 h-[530px] w-[260px] -translate-x-1/2 rounded-[30px] border-[7px] border-[var(--brand-dark)] bg-white p-2.5 shadow-[0_18px_40px_rgba(15,46,38,0.18)] sm:-left-5 sm:left-0 sm:translate-x-0">
-            <div className="rounded-[16px] bg-[var(--canvas)] p-3">
+          <div className="absolute -bottom-12 left-1/2 z-20 h-[530px] w-[260px] -translate-x-1/2 rounded-[30px] border-[7px] border-[var(--brand-dark)] bg-white p-2.5 shadow-[0_18px_40px_rgba(15,46,38,0.18)] sm:left-auto sm:right-[-8px] sm:translate-x-0 lg:right-[-20px]">
+            <div className="relative h-full rounded-[16px] bg-[var(--canvas)] p-3 pt-7">
+              <div className="absolute left-1/2 top-2 h-4 w-16 -translate-x-1/2 rounded-full bg-[var(--brand-dark)]" />
               <div className="flex items-center justify-between"><div><p className="text-[8px] text-[var(--text-muted)]">Bonjour</p><p className="text-xs font-bold text-[var(--text-strong)]">Afi Mensah</p></div><div className="h-7 w-7 rounded-full bg-[var(--brand-soft)]" /></div>
               <div className="mt-3 rounded-lg bg-[var(--brand)] p-3 text-white"><p className="text-[8px] text-[var(--brand-tint)]">Solde disponible</p><p className="mt-1 text-lg font-bold">1 850 000 FCFA</p></div>
               <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-md border border-[var(--border)] bg-white p-2"><p className="text-[8px] text-[var(--text-muted)]">Dépôts</p><p className="text-[10px] font-bold text-[var(--success-dark)]">+ 120 000</p></div><div className="rounded-md border border-[var(--border)] bg-white p-2"><p className="text-[8px] text-[var(--text-muted)]">Retraits</p><p className="text-[10px] font-bold text-[var(--text-primary)]">- 25 000</p></div></div>
