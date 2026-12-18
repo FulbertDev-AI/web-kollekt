@@ -24,15 +24,15 @@ export function Hero() {
           </div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-[680px]">
+        <div className="relative mx-auto h-[530px] w-full max-w-[680px]">
           <div className="ml-auto w-[92%] rounded-xl border border-[var(--border-cool)] bg-white p-2 shadow-[0_24px_60px_rgba(15,46,38,0.12)]">
             <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-cool)]">
               <div className="flex h-10 items-center justify-between border-b border-[var(--border)] bg-white px-4">
                 <div className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-[var(--danger-border)]" /><span className="h-2.5 w-2.5 rounded-full bg-[var(--goal-border)]" /><span className="h-2.5 w-2.5 rounded-full bg-[var(--success-border)]" /></div>
                 <Bell size={15} className="text-[var(--text-muted)]" />
               </div>
-              <div className="grid grid-cols-[64px_1fr]">
-                <div className="flex min-h-[330px] flex-col items-center gap-5 border-r border-[var(--border)] bg-[var(--brand-dark)] py-5">
+              <div className="grid grid-cols-1 sm:grid-cols-[64px_1fr]">
+                <div className="hidden min-h-[330px] flex-col items-center gap-5 border-r border-[var(--border)] bg-[var(--brand-dark)] py-5 sm:flex">
                   <div className="grid h-9 w-9 place-items-center rounded-lg bg-white"><Image src="/kollekt-logo.png" alt="" width={28} height={28} /></div>
                   {[WalletCards, Users, TrendingUp].map((Icon, index) => <div key={index} className={`grid h-8 w-8 place-items-center rounded-md ${index === 0 ? "bg-white/15" : ""}`}><Icon size={15} className="text-white" /></div>)}
                 </div>

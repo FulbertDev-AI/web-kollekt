@@ -14,11 +14,11 @@ export function InstitutionSection() {
         </div>
 
         <div className="overflow-hidden rounded-xl border border-[var(--border-cool)] bg-white shadow-[0_20px_50px_rgba(15,46,38,0.10)]">
-          <div className="grid h-12 grid-cols-[130px_1fr] border-b border-[var(--border)]">
-            <div className="flex items-center border-r border-[var(--border)] px-4 text-sm font-bold text-[var(--brand)]">KOLLEKT</div>
-            <div className="flex items-center justify-between px-4"><div className="hidden h-8 w-52 items-center gap-2 rounded-md border border-[var(--border)] px-3 text-xs text-[var(--text-muted)] sm:flex"><Search size={13}/> Rechercher</div><div className="flex items-center gap-3"><Bell size={16} className="text-[var(--text-muted)]"/><div className="h-7 w-7 rounded-full bg-[var(--brand-soft)]"/></div></div>
+          <div className="grid h-12 grid-cols-1 border-b border-[var(--border)] sm:grid-cols-[130px_1fr]">
+            <div className="hidden items-center border-r border-[var(--border)] px-4 text-sm font-bold text-[var(--brand)] sm:flex">KOLLEKT</div>
+            <div className="flex items-center justify-between px-3 sm:px-4"><div className="hidden h-8 w-52 items-center gap-2 rounded-md border border-[var(--border)] px-3 text-xs text-[var(--text-muted)] md:flex"><Search size={13}/> Rechercher</div><div className="flex items-center gap-3"><Bell size={16} className="text-[var(--text-muted)]"/><div className="h-7 w-7 rounded-full bg-[var(--brand-soft)]"/></div></div>
           </div>
-          <div className="grid grid-cols-[130px_1fr]">
+          <div className="grid grid-cols-1 sm:grid-cols-[130px_1fr]">
             <aside className="hidden border-r border-[var(--border)] bg-[var(--surface-subtle)] p-3 sm:block">
               {[["Tableau de bord",LayoutDashboard,true],["Épargnants",UserRound,false],["Comptes",WalletCards,false],["Rapports",ChevronDown,false]].map(([label,Icon,active])=>{const I=Icon as typeof LayoutDashboard;return <div key={String(label)} className={`mt-1 flex items-center gap-2 rounded-md px-2 py-2 text-[10px] ${active?"bg-[var(--brand-soft)] font-bold text-[var(--brand)]":"text-[var(--text-muted)]"}`}><I size={13}/>{String(label)}</div>})}
             </aside>
