@@ -14,7 +14,7 @@ export function SolutionSection() {
       <Container>
         <SectionHeading title="Une meilleure maîtrise de vos opérations financières." description="KOLLEKT accompagne les institutions dans la digitalisation de leur fonctionnement et la mise à disposition d'informations fiables à leurs équipes comme à leurs épargnants." centered />
         <div className="mt-12 grid gap-5 md:grid-cols-3">
-          {items.map(({icon: Icon,title,text}) => (
+          {items.map(({ icon: Icon, title, text }) => (
             <article key={title} className="rounded-xl border border-[var(--border)] bg-white p-7 shadow-[0_8px_30px_rgba(15,46,38,0.04)]">
               <div className="grid h-12 w-12 place-items-center rounded-lg bg-[var(--brand-soft)] text-[var(--brand)]"><Icon size={23} /></div>
               <h3 className="mt-6 text-xl font-bold text-[var(--text-strong)]">{title}</h3>
