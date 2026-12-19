@@ -23,6 +23,39 @@ export type LocalDeposit = {
   serverReference?: string;
 };
 
+export type SyncResult = {
+  offline: boolean;
+  total: number;
+  synced: number;
+  rejected: number;
+  temporaryErrors: number;
+  remaining: number;
+};
+
+export const OFFLINE_DEPOSITS_UPDATED_EVENT = "kollekt:offline-deposits-updated";
+export const OFFLINE_SYNC_COMPLETED_EVENT = "kollekt:offline-sync-completed";
+
+export function notifyOfflineDepositsUpdated(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(OFFLINE_DEPOSITS_UPDATED_EVENT));
+  }
+}
+
+export function formatSyncResult(result: SyncResult): string {
+  if (result.offline) {
+    return `Hors ligne : synchronisation impossible pour le moment. ${result.remaining} dépôt(s) restent en attente.`;
+  }
+  if (result.total === 0) {
+    return "Aucun dépôt en attente de synchronisation.";
+  }
+  const parts = [
+    `${result.synced} synchronisé(s)`,
+    `${result.rejected} rejeté(s)`,
+    `${result.temporaryErrors} erreur(s) temporaire(s)`,
+  ];
+  return `Synchronisation terminée : ${parts.join(", ")}. ${result.remaining} dépôt(s) restent en attente.`;
+}
+
 const DB_NAME = "kollekt-offline";
 const DB_VERSION = 1;
 const STORE_NAME = "deposits";
@@ -63,12 +96,18 @@ async function withStore<T>(
   });
 }
 
-export async function saveLocalDeposit(deposit: LocalDeposit): Promise<void> {
+async function putLocalDeposit(deposit: LocalDeposit): Promise<void> {
   await withStore("readwrite", (store) => store.put(deposit));
 }
 
+export async function saveLocalDeposit(deposit: LocalDeposit): Promise<void> {
+  await putLocalDeposit(deposit);
+  notifyOfflineDepositsUpdated();
+}
+
 export async function updateLocalDeposit(deposit: LocalDeposit): Promise<void> {
-  await saveLocalDeposit(deposit);
+  await putLocalDeposit(deposit);
+  notifyOfflineDepositsUpdated();
 }
 
 export async function getLocalDeposits(
@@ -108,25 +147,99 @@ export function createIdempotencyKey(): string {
   return `DEP-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-export async function syncPendingDeposits(
+type SyncResponseBody = {
+  data?: {
+    transaction?: {
+      id?: unknown;
+      reference?: unknown;
+      type?: unknown;
+      status?: unknown;
+      amount?: unknown;
+      institutionId?: unknown;
+      compteEpargneId?: unknown;
+      idempotencyKey?: unknown;
+    };
+    institution?: { id?: unknown };
+    agent?: { id?: unknown; userId?: unknown };
+  };
+  error?: { message?: string };
+};
+
+function amountsMatch(localAmount: number, serverAmount: unknown): boolean {
+  if (!Number.isInteger(localAmount) || localAmount <= 0) return false;
+  if (typeof serverAmount !== "string" && typeof serverAmount !== "number") return false;
+  const raw = String(serverAmount).trim();
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(raw);
+  if (!match) return false;
+  const integerPart = match[1].replace(/^0+(?=\d)/, "");
+  const fractionPart = (match[2] ?? "").replace(/0+$/, "");
+  return fractionPart === "" && integerPart === String(localAmount);
+}
+
+export function isMatchingServerDeposit(
+  deposit: Pick<
+    LocalDeposit,
+    "institutionId" | "agentId" | "accountId" | "amount" | "idempotencyKey"
+  >,
+  body: SyncResponseBody | null,
+): boolean {
+  const transaction = body?.data?.transaction;
+  if (!transaction) return false;
+  if (typeof transaction.id !== "string" || !transaction.id) return false;
+  if (typeof transaction.reference !== "string" || !transaction.reference) return false;
+  if (transaction.type !== "DEPOSIT") return false;
+  if (transaction.status !== "CONFIRMED") return false;
+  if (transaction.institutionId !== deposit.institutionId) return false;
+  if (transaction.compteEpargneId !== deposit.accountId) return false;
+  if (transaction.idempotencyKey !== deposit.idempotencyKey) return false;
+  if (!amountsMatch(deposit.amount, transaction.amount)) return false;
+  if (body?.data?.institution?.id !== deposit.institutionId) return false;
+  if (body?.data?.agent?.userId !== deposit.agentId) return false;
+  return true;
+}
+
+let syncQueue: Promise<void> = Promise.resolve();
+
+async function runSync(
   agentId: string,
   institutionId: string,
-): Promise<{ remaining: number; synced: number; rejected: number }> {
-  if (!navigator.onLine) {
+  depositId?: string,
+): Promise<SyncResult> {
+  const pendingAll = await getPendingLocalDeposits(agentId, institutionId);
+  const pending = depositId
+    ? pendingAll.filter((item) => item.id === depositId)
+    : pendingAll;
+
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
     return {
-      remaining: (await getPendingLocalDeposits(agentId, institutionId)).length,
+      offline: true,
+      total: 0,
       synced: 0,
       rejected: 0,
+      temporaryErrors: 0,
+      remaining: pendingAll.length,
+    };
+  }
+
+  if (pending.length === 0) {
+    return {
+      offline: false,
+      total: 0,
+      synced: 0,
+      rejected: 0,
+      temporaryErrors: 0,
+      remaining: pendingAll.length,
     };
   }
 
   const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api").replace(/\/$/, "");
-  const pending = await getPendingLocalDeposits(agentId, institutionId);
   let synced = 0;
   let rejected = 0;
+  let temporaryErrors = 0;
 
   for (const deposit of pending) {
     const attempts = deposit.attempts + 1;
+    const attemptedAt = new Date().toISOString();
     try {
       const response = await fetch(`${apiBaseUrl}/collecte/depots`, {
         method: "POST",
@@ -138,21 +251,35 @@ export async function syncPendingDeposits(
           idempotencyKey: deposit.idempotencyKey,
         }),
       });
-      const body = await response.json().catch(() => null) as
-        | { data?: { transaction?: { id: string; reference: string } }; error?: { message?: string } }
-        | null;
+      const body = await response.json().catch(() => null) as SyncResponseBody | null;
 
-      if (response.ok && body?.data?.transaction) {
-        await updateLocalDeposit({
+      if (response.ok) {
+        if (isMatchingServerDeposit(deposit, body) && body?.data?.transaction) {
+          const transaction = body.data.transaction as {
+            id: string;
+            reference: string;
+          };
+          await putLocalDeposit({
+            ...deposit,
+            status: "SYNCED",
+            attempts,
+            lastSyncAttemptAt: attemptedAt,
+            syncError: undefined,
+            serverTransactionId: transaction.id,
+            serverReference: transaction.reference,
+          });
+          synced += 1;
+          continue;
+        }
+
+        await putLocalDeposit({
           ...deposit,
-          status: "SYNCED",
+          status: "SYNC_ERROR",
           attempts,
-          lastSyncAttemptAt: new Date().toISOString(),
-          syncError: undefined,
-          serverTransactionId: body.data.transaction.id,
-          serverReference: body.data.transaction.reference,
+          lastSyncAttemptAt: attemptedAt,
+          syncError: "Reponse serveur non conforme au depot local. Synchronisation refusee.",
         });
-        synced += 1;
+        temporaryErrors += 1;
         continue;
       }
 
@@ -161,29 +288,57 @@ export async function syncPendingDeposits(
         response.status < 500 &&
         response.status !== 401 &&
         response.status !== 429;
-      await updateLocalDeposit({
+      await putLocalDeposit({
         ...deposit,
         status: definitive ? "REJECTED" : "SYNC_ERROR",
         attempts,
-        lastSyncAttemptAt: new Date().toISOString(),
+        lastSyncAttemptAt: attemptedAt,
         syncError: body?.error?.message ??
           (definitive ? "Synchronisation rejetee par le serveur." : "Erreur temporaire de synchronisation."),
       });
       if (definitive) rejected += 1;
+      else temporaryErrors += 1;
     } catch {
-      await updateLocalDeposit({
+      await putLocalDeposit({
         ...deposit,
         status: "SYNC_ERROR",
         attempts,
-        lastSyncAttemptAt: new Date().toISOString(),
+        lastSyncAttemptAt: attemptedAt,
         syncError: "Erreur temporaire de synchronisation.",
       });
+      temporaryErrors += 1;
     }
   }
 
+  const remaining = (await getPendingLocalDeposits(agentId, institutionId)).length;
+  notifyOfflineDepositsUpdated();
+
   return {
-    remaining: (await getPendingLocalDeposits(agentId, institutionId)).length,
+    offline: false,
+    total: pending.length,
     synced,
     rejected,
+    temporaryErrors,
+    remaining,
   };
+}
+
+export function syncPendingDeposits(
+  agentId: string,
+  institutionId: string,
+  options: { depositId?: string } = {},
+): Promise<SyncResult> {
+  const task = syncQueue.then(
+    () => runSync(agentId, institutionId, options.depositId),
+    () => runSync(agentId, institutionId, options.depositId),
+  );
+  syncQueue = task.then(() => undefined, () => undefined);
+  return task.then((result) => {
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent<SyncResult>(OFFLINE_SYNC_COMPLETED_EVENT, { detail: result }),
+      );
+    }
+    return result;
+  });
 }

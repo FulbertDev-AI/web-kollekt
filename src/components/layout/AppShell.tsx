@@ -24,6 +24,8 @@ import {
   ArrowDownCircle,
   ArrowUpCircle,
   History,
+  CalendarCheck,
+  ReceiptText,
 } from "lucide-react";
 import { getAuthContext, logout, type AuthContext } from "@/lib/auth";
 
@@ -46,6 +48,7 @@ const adminMenu: MenuItem[] = [
 
 const institutionMenu: MenuItem[] = [
   { label: "Tableau de bord", href: "/institution", icon: LayoutDashboard },
+  { label: "Supervision financière", href: "/institution/supervision", icon: ReceiptText },
   { label: "Informations generales", href: "/institution/informations", icon: Landmark },
   { label: "Agences", href: "/institution/agences", icon: Store },
   { label: "Agents collecteurs", href: "/institution/agents", icon: UserRoundCog },
@@ -61,6 +64,7 @@ const agentMenu: MenuItem[] = [
   { label: "Epargnants", href: "/collecte/epargnants", icon: UserRound },
   { label: "Comptes d'epargne", href: "/collecte/comptes", icon: Wallet },
   { label: "Historique", href: "/collecte/historique", icon: History },
+  { label: "Clôture journalière", href: "/collecte/cloture", icon: CalendarCheck },
 ];
 
 const pageTitles: Record<string, string> = {
@@ -73,6 +77,7 @@ const pageTitles: Record<string, string> = {
   "/administration/produits": "Produits d'epargne",
   "/administration/comptes": "Comptes d'epargne",
   "/institution": "Tableau de bord",
+  "/institution/supervision": "Supervision financière",
   "/institution/informations": "Informations generales",
   "/institution/agences": "Agences",
   "/institution/agents": "Agents collecteurs",
@@ -85,6 +90,7 @@ const pageTitles: Record<string, string> = {
   "/collecte/depot": "Nouveau depot",
   "/collecte/retrait": "Effectuer un retrait",
   "/collecte/historique": "Historique des opérations",
+  "/collecte/cloture": "Clôture journalière",
 };
 
 export function AppShell({
@@ -154,7 +160,7 @@ export function AppShell({
 
   const sidebar = (
     <aside
-      className={`fixed inset-y-0 left-0 z-[70] flex flex-col border-r border-slate-200 bg-white transition-[width,transform] duration-200 ${
+      className={`fixed inset-y-0 left-0 z-[70] flex flex-col border-r border-slate-200 bg-white transition-[width,transform] duration-200 print:hidden ${
         collapsed ? "w-[82px]" : "w-[260px]"
       } ${mobileOpen ? "translate-x-0 shadow-2xl" : "-translate-x-full lg:translate-x-0"}`}
     >
@@ -266,14 +272,14 @@ export function AppShell({
         <button
           type="button"
           aria-label="Fermer le menu"
-          className="fixed inset-0 z-[60] bg-slate-950/30 lg:hidden"
+          className="fixed inset-0 z-[60] bg-slate-950/30 lg:hidden print:hidden"
           onClick={closeMobile}
         />
       )}
       {sidebar}
 
-      <div className={`min-h-screen transition-[margin] duration-200 ${collapsed ? "lg:ml-[82px]" : "lg:ml-[260px]"}`}>
-        <header className="sticky top-0 z-40 flex h-[76px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+      <div className={`min-h-screen transition-[margin] duration-200 print:ml-0 ${collapsed ? "lg:ml-[82px]" : "lg:ml-[260px]"}`}>
+        <header className="sticky top-0 z-40 flex h-[76px] items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8 print:hidden">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"

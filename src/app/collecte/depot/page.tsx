@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { ProtectedSpace } from "@/components/auth/ProtectedSpace";
+import { TransactionReceipt } from "@/components/collecte/TransactionReceipt";
 import { Container } from "@/components/ui/Container";
 import { CheckCircle2, Search, Wallet, UserRound } from "lucide-react";
 import { getAuthContext } from "@/lib/auth";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import { createIdempotencyKey, saveLocalDeposit, type LocalDeposit } from "@/lib/offlineDeposits";
 
 type Saver = {
@@ -29,7 +31,10 @@ type DepositResult = {
   transaction: {
     id: string;
     reference: string;
+    type?: "DEPOSIT";
     amount: string;
+    balanceBefore?: string | null;
+    balanceAfter?: string | null;
     status: "CONFIRMED" | "REJECTED";
     operationDate: string;
     syncedAt: string | null;
@@ -194,61 +199,70 @@ export default function DepositPage() {
 
   return (
     <ProtectedSpace roleCode="AGENT_COLLECTEUR">
-      <main className="min-h-[calc(100vh-76px)] py-6 sm:py-10">
-        <Container>
-          <div>
+      <main className="min-h-[calc(100vh-76px)] py-6 sm:py-10 print:min-h-0 print:py-0">
+        <Container className="print:max-w-none print:px-0">
+          <div className="print:hidden">
             <p className="text-sm font-bold text-[var(--brand)]">Enregistrement terrain</p>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">Nouveau depot</h1>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">Nouveau dépôt</h1>
             <span className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-bold ${online ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
               {online ? "Connexion disponible" : "Hors ligne"}
             </span>
           </div>
 
           {localDeposit ? (
-            <section className="mx-auto mt-7 max-w-2xl rounded-2xl border border-amber-200 bg-white p-5 sm:p-8">
+            <section className="mx-auto mt-7 max-w-2xl rounded-2xl border border-amber-200 bg-white p-5 sm:p-8 print:hidden">
               <div className="text-center">
                 <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-amber-50 text-amber-700"><Wallet size={28} /></div>
-                <p className="mt-4 text-lg font-bold text-slate-900">Depot en attente de synchronisation</p>
-                <p className="mt-2 text-sm text-slate-500">Cette operation n&apos;est pas un depot confirme. Elle sera envoyee automatiquement au retour de la connexion.</p>
+                <p className="mt-4 text-lg font-bold text-slate-900">Dépôt en attente de synchronisation</p>
+                <p className="mt-2 text-sm text-slate-500">Cette opération n&apos;est pas un dépôt confirmé et ne modifie aucun solde. Elle sera envoyée automatiquement au retour de la connexion.</p>
               </div>
               <dl className="mt-6 grid gap-4 rounded-xl border border-slate-200 p-5 text-sm sm:grid-cols-2">
-                <div><dt className="text-slate-400">Epargnant</dt><dd className="mt-1 font-bold">{localDeposit.saverName}</dd></div>
+                <div><dt className="text-slate-400">Épargnant</dt><dd className="mt-1 font-bold">{localDeposit.saverName}</dd></div>
                 <div><dt className="text-slate-400">Compte</dt><dd className="mt-1 font-bold">{localDeposit.accountNumber}</dd></div>
                 <div><dt className="text-slate-400">Produit</dt><dd className="mt-1 font-bold">{localDeposit.productName}</dd></div>
-                <div><dt className="text-slate-400">Montant</dt><dd className="mt-1 font-bold text-[var(--brand)]">{localDeposit.amount.toLocaleString("fr-FR")} FCFA</dd></div>
-                <div><dt className="text-slate-400">Saisie locale</dt><dd className="mt-1 font-bold">{new Date(localDeposit.createdAt).toLocaleString("fr-FR")}</dd></div>
-                <div><dt className="text-slate-400">Statut</dt><dd className="mt-1 font-bold text-amber-700">PENDING_SYNC</dd></div>
+                <div><dt className="text-slate-400">Montant</dt><dd className="mt-1 font-bold text-[var(--brand)]">{formatMoney(localDeposit.amount)}</dd></div>
+                <div><dt className="text-slate-400">Saisie locale (Africa/Lome)</dt><dd className="mt-1 font-bold">{formatDateTime(localDeposit.createdAt)}</dd></div>
+                <div><dt className="text-slate-400">Statut</dt><dd className="mt-1 font-bold text-amber-700">En attente (non confirmé)</dd></div>
               </dl>
-              <button type="button" onClick={resetDeposit} className="mt-5 h-12 w-full rounded-lg bg-[var(--brand)] text-sm font-bold text-white">Nouveau depot</button>
+              <button type="button" onClick={resetDeposit} className="mt-5 h-12 w-full rounded-lg bg-[var(--brand)] text-sm font-bold text-white">Nouveau dépôt</button>
             </section>
           ) : result ? (
-            <section className="mx-auto mt-7 max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-8">
-              <div className="text-center">
-                <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-700"><CheckCircle2 size={28} /></div>
-                <p className="mt-4 text-lg font-bold text-slate-900">Depot confirme</p>
-                <p className="mt-1 text-sm text-slate-500">Reference {result.transaction.reference}</p>
-              </div>
-              <div className="mt-6 rounded-xl border border-slate-200 p-5" id="deposit-proof">
-                <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
-                  <div>
-                    <p className="text-xs font-bold text-[var(--brand)]">KOLLEKT</p>
-                    <p className="mt-1 font-bold text-slate-900">{result.institution.name}</p>
-                  </div>
-                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">CONFIRME</span>
+            <section className="mx-auto mt-7 max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 sm:p-8 print:mt-0 print:max-w-none print:border-0 print:p-0">
+              <div className="text-center print:hidden">
+                <div className={`mx-auto grid h-14 w-14 place-items-center rounded-full ${result.transaction.status === "CONFIRMED" ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+                  <CheckCircle2 size={28} />
                 </div>
-                <dl className="mt-5 grid gap-4 text-sm sm:grid-cols-2">
-                  <div><dt className="text-slate-400">Reference operation</dt><dd className="mt-1 font-bold">{result.transaction.reference}</dd></div>
-                  <div><dt className="text-slate-400">Compte</dt><dd className="mt-1 font-bold">{result.transaction.compteEpargne.accountNumber}</dd></div>
-                  <div><dt className="text-slate-400">Epargnant</dt><dd className="mt-1 font-bold">{result.transaction.compteEpargne.epargnant.firstName} {result.transaction.compteEpargne.epargnant.lastName}</dd></div>
-                  <div><dt className="text-slate-400">Produit</dt><dd className="mt-1 font-bold">{result.transaction.compteEpargne.produit.name}</dd></div>
-                  <div><dt className="text-slate-400">Montant</dt><dd className="mt-1 text-lg font-bold text-[var(--brand)]">{Number(result.transaction.amount).toLocaleString("fr-FR")} FCFA</dd></div>
-                  <div><dt className="text-slate-400">Date et heure</dt><dd className="mt-1 font-bold">{new Date(result.transaction.operationDate).toLocaleString("fr-FR")}</dd></div>
-                  <div className="sm:col-span-2"><dt className="text-slate-400">Agent collecteur</dt><dd className="mt-1 font-bold">{result.agent.user.firstName} {result.agent.user.lastName}</dd></div>
-                </dl>
+                <p className="mt-4 text-lg font-bold text-slate-900">
+                  {result.transaction.status === "CONFIRMED" ? "Dépôt confirmé" : "Dépôt rejeté"}
+                </p>
+                <p className="mt-1 text-sm text-slate-500">Référence {result.transaction.reference}</p>
               </div>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                <button type="button" onClick={() => window.print()} className="rounded-lg border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700">Imprimer la preuve</button>
-                <button type="button" onClick={resetDeposit} className="rounded-lg bg-[var(--brand)] px-4 py-3 text-sm font-bold text-white">Nouveau depot</button>
+              <div className="mt-6 print:mt-0">
+                <TransactionReceipt
+                  transaction={{
+                    reference: result.transaction.reference,
+                    type: "DEPOSIT",
+                    amount: result.transaction.amount,
+                    status: result.transaction.status,
+                    operationDate: result.transaction.operationDate,
+                    balanceBefore: result.transaction.balanceBefore ?? null,
+                    balanceAfter: result.transaction.balanceAfter ?? null,
+                    compteEpargne: result.transaction.compteEpargne,
+                  }}
+                  institution={result.institution}
+                  agent={result.agent.user}
+                />
+              </div>
+              {result.transaction.status !== "CONFIRMED" && (
+                <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800 print:hidden">
+                  Transaction rejetée : aucun justificatif de confirmation n&apos;est imprimable.
+                </p>
+              )}
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 print:hidden">
+                {result.transaction.status === "CONFIRMED" && (
+                  <button type="button" onClick={() => window.print()} className="rounded-lg border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700">Imprimer le justificatif</button>
+                )}
+                <button type="button" onClick={resetDeposit} className="rounded-lg bg-[var(--brand)] px-4 py-3 text-sm font-bold text-white">Nouveau dépôt</button>
               </div>
             </section>
           ) : (
@@ -306,7 +320,7 @@ export default function DepositPage() {
               </section>
             </div>
           )}
-          {error && <p role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</p>}
+          {error && <p role="alert" className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 print:hidden">{error}</p>}
         </Container>
       </main>
     </ProtectedSpace>
